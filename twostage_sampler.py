@@ -12,12 +12,15 @@ import latent_preview
 
 # Forked from https://github.com/stduhpf/ComfyUI-WanMoeKSampler
 
-def _2stage_ksampler(model_high_noise, model_low_noise, seed, steps, cfgs, sampler_name, scheduler, positive, negative, latent, boundary = 0.875, denoise=1.0, disable_noise=False, start_step=None, last_step=None, force_full_denoise=False, high_steps=99):
-    # boundary is .9 for i2v, .875 for t2v
+def _2stage_ksampler(model_high_noise, model_low_noise, seed, steps, cfgs, sampler_name, scheduler, positive, negative, latent, denoise=1.0, disable_noise=False, start_step=None, last_step=None, force_full_denoise=False, high_steps=99):
     latent_image = latent["samples"]
+    latent_image = comfy.sample.fix_empty_latent_channels(model_high_noise, latent_image, latent.get("downscale_ratio_spacial", None), latent.get("downscale_ratio_temporal", None))
+
+    stage1_denoise = 1.0
+    stage2_denoise = denoise
 
     if disable_noise:
-        noise = torch.zeros(latent_image.size(), dtype=latent_image.dtype, layout=latent_image.layout, device="cpu")
+        noise = comfy.sample.prepare_empty_noise(latent_image)
     else:
         batch_inds = latent["batch_index"] if "batch_index" in latent else None
         noise = comfy.sample.prepare_noise(latent_image, seed, batch_inds)
@@ -33,10 +36,6 @@ def _2stage_ksampler(model_high_noise, model_low_noise, seed, steps, cfgs, sampl
         start_step = 0
     if last_step is None:
         last_step=99
-
-    # first, we get all sigmas - Disabled by Wayland 2025-11-24.  Incorrect sigmas for the WAN2.2 model
-    sampling = model_high_noise.get_model_object("model_sampling")
-    sigmas = comfy.samplers.calculate_sigmas(sampling,scheduler,steps)
 
     switching_step = steps
 
@@ -55,9 +54,9 @@ def _2stage_ksampler(model_high_noise, model_low_noise, seed, steps, cfgs, sampl
         end_step = min(last_step,switching_step)
         latent_image = comfy.sample.fix_empty_latent_channels(model_high_noise, latent_image)
         latent_image = comfy.sample.sample(model_high_noise, noise, steps, cfgs[0], sampler_name, scheduler, positive, negative, latent_image,
-                                    denoise=denoise, disable_noise=end_wth_low or disable_noise, start_step=start_step, last_step=end_step,
+                                    denoise=stage1_denoise, disable_noise=end_wth_low or disable_noise, start_step=start_step, last_step=end_step,
                                     force_full_denoise=end_wth_low or force_full_denoise, noise_mask=noise_mask, callback=callback, disable_pbar=disable_pbar, seed=seed,
-                                    sigmas=sigmas.detach().clone().to(model_high_noise.load_device))
+                                    )
 
 
     if end_wth_low:
@@ -66,11 +65,13 @@ def _2stage_ksampler(model_high_noise, model_low_noise, seed, steps, cfgs, sampl
         begin_step = max(start_step, switching_step)
         latent_image = comfy.sample.fix_empty_latent_channels(model_low_noise, latent_image)
         latent_image = comfy.sample.sample(model_low_noise, noise, steps, cfgs[1], sampler_name, scheduler, positive, negative, latent_image,
-                                    denoise=denoise, disable_noise=disable_noise, start_step=begin_step, last_step=last_step,
+                                    denoise=stage2_denoise, disable_noise=disable_noise, start_step=begin_step, last_step=last_step,
                                     force_full_denoise=force_full_denoise, noise_mask=noise_mask, callback=callback, disable_pbar=disable_pbar, seed=seed,
-                                    sigmas=sigmas.detach().clone().to(model_low_noise.load_device))
+                                    )
 
     out = latent.copy()
+    out.pop("downscale_ratio_spacial", None)
+    out.pop("downscale_ratio_temporal", None)
     out["samples"] = latent_image
     return (out, )
 
@@ -90,7 +91,8 @@ class Digby2StageKSampler(io.ComfyNode):
                 io.Int.Input(id="stage_1_steps", default=2, min=0, max=50),
                 io.Int.Input(id="stage_2_steps", default=4, min=0, max=50),
                 io.Combo.Input(id="sampler_name", options=comfy.samplers.KSampler.SAMPLERS),
-                io.Combo.Input(id="scheduler",  options=comfy.samplers.KSampler.SCHEDULERS),                        
+                io.Combo.Input(id="scheduler",  options=comfy.samplers.KSampler.SCHEDULERS),   
+                io.Float.Input(id="stage_2_denoise", default=1.00, min=0.00, max=1.00, step=0.01),                     
                 io.Conditioning.Input(id="positive"),
                 io.Latent.Input(id="latent"),
             ],
@@ -100,9 +102,9 @@ class Digby2StageKSampler(io.ComfyNode):
         )
 
     @classmethod
-    def execute(self, stage_1_model, stage_2_model, seed, stage_1_steps, stage_2_steps, sampler_name, scheduler, positive, latent):
+    def execute(self, stage_1_model, stage_2_model, seed, stage_1_steps, stage_2_steps, sampler_name, scheduler, stage_2_denoise, positive, latent):
         cfg = 1.0
-        denoise = 1.0
+        denoise = stage_2_denoise
 
         negative = []
         for t in positive:
