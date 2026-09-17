@@ -16,16 +16,18 @@ class DigbyH3ResolutionPicker(io.ComfyNode):
                 io.Combo.Input("orientation", default="landscape", options=("portrait", "landscape")),
                 io.Int.Input(id="short_length", default=768, min=32, max=1024, step=32),
                 io.Float.Input(id="seconds", default=5.0, min=1.0, max=60.0, step=0.1),
+                io.Float.Input(id="target_megapixels", default=0, min=0, max=1, step=0.01),
             ],
             outputs=[
                 io.Int.Output(display_name="width"),
                 io.Int.Output(display_name="height"),
                 io.Int.Output(display_name="frame_count"),
+                io.Float.Output(display_name="target_upscale_factor")
             ]
         )
     
     @classmethod
-    def execute(cls, aspect_ratio, orientation, short_length, seconds):
+    def execute(cls, aspect_ratio, orientation, short_length, seconds, target_megapixels):
         long_length_multiplier = 1.0      
         nearest = 32
         short_latent_length = math.floor(short_length / nearest)
@@ -50,5 +52,10 @@ class DigbyH3ResolutionPicker(io.ComfyNode):
 
         frame_count = int((math.floor((seconds * 24) / 17) * 17) + 5)
 
-        return io.NodeOutput(width, height, frame_count)
+        upscale_factor = 1.0
+        start_megapixels = (width*height)/(1024.0*1024.0)
+        if (target_megapixels > start_megapixels):
+            upscale_factor = math.sqrt( target_megapixels / start_megapixels)
+
+        return io.NodeOutput(width, height, frame_count, upscale_factor)
     
