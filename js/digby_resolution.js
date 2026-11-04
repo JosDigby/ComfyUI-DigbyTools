@@ -26,6 +26,17 @@ app.registerExtension({
             return r;
         };
 
+        const onConnectionsChange = nodeType.prototype.onConnectionsChange;
+        nodeType.prototype.onConnectionsChange = function (side,slot,connect,link_info,slot_info) {
+    		const r = onConnectionsChange?.apply(this, arguments);   
+            if ((side == 1) && (slot_info.name == "source_shape")) {
+                var link_active = ((link_info != null) && (connect)) 
+                    this.widgets[0].disabled = link_active
+                    this.widgets[1].disabled = link_active
+            }
+        };
+
+
         // --- work out what to show ------------------------------------------
         // Read the widget at draw time so the readout tracks the input live,
         // with no callback wiring needed. ComfyUI marks the canvas dirty on any
@@ -66,7 +77,7 @@ app.registerExtension({
                 case "16:":
                     long_multiplier = 1.777778
                     break
-                case "1.85":
+                case "1.8":
                     long_multiplier = 1.85
                     break
             }

@@ -17,17 +17,19 @@ class DigbyH3ResolutionPicker(io.ComfyNode):
                 io.Int.Input(id="short_length", default=768, min=32, max=1024, step=32),
                 io.Float.Input(id="seconds", default=5.0, min=1.0, max=60.0, step=0.1),
                 io.Float.Input(id="target_megapixels", default=0, min=0, max=1, step=0.01),
+                io.Image.Input(id="source_shape", optional=True)
             ],
             outputs=[
                 io.Int.Output(display_name="width"),
                 io.Int.Output(display_name="height"),
                 io.Int.Output(display_name="frame_count"),
-                io.Float.Output(display_name="target_upscale_factor")
+                io.Int.Output(display_name="target_width"),
+                io.Int.Output(display_name="target_height")
             ]
         )
     
     @classmethod
-    def execute(cls, aspect_ratio, orientation, short_length, seconds, target_megapixels):
+    def execute(cls, aspect_ratio, orientation, short_length, seconds, target_megapixels, source_shape=None):
         long_length_multiplier = 1.0      
         nearest = 32
         short_latent_length = math.floor(short_length / nearest)
@@ -36,6 +38,15 @@ class DigbyH3ResolutionPicker(io.ComfyNode):
             case "3:2 Photo": long_length_multiplier = 3.0/2.0
             case "16:9 Widescreen": long_length_multiplier = 16.0/9.0
             case "1.85:1 Cinema" : long_length_multiplier = 1.85
+
+        if (source_shape is not None):
+            [B,H,W,C] = source_shape.shape
+            if (H/W < 1):
+                long_length_multiplier = W/H
+                orientation="landscape"
+            else:
+                long_length_multiplier = H/W
+                orientation="portrait"
 
         long_latent_length = math.floor(short_latent_length * long_length_multiplier)
 
@@ -57,5 +68,5 @@ class DigbyH3ResolutionPicker(io.ComfyNode):
         if (target_megapixels > start_megapixels):
             upscale_factor = math.sqrt( target_megapixels / start_megapixels)
 
-        return io.NodeOutput(width, height, frame_count, upscale_factor)
+        return io.NodeOutput(width, height, frame_count, math.floor(width*upscale_factor), math.floor(height*upscale_factor))
     
