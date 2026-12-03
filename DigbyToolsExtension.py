@@ -4,6 +4,7 @@ from .ltx_nodes import DigbyLTXVLatentPrep, DigbyLTXVAddGuidesFromBatch
 from .krea2_nodes import DigbyKrea2Patch, DigbyRange
 from .twostage_sampler import Digby2StageKSampler
 from .misc_nodes import DigbyH3ResolutionPicker
+from .swap_halves_node import DigbySwapImageLeftRight
 
 class DigbyToolsExtension(ComfyExtension):
     async def get_node_list(self):
@@ -15,4 +16,5 @@ class DigbyToolsExtension(ComfyExtension):
             DigbyRange,
             Digby2StageKSampler,
             DigbyH3ResolutionPicker,
+            DigbySwapImageLeftRight,
             ]
