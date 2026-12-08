@@ -5,6 +5,8 @@ from .krea2_nodes import DigbyKrea2Patch, DigbyRange
 from .twostage_sampler import Digby2StageKSampler
 from .misc_nodes import DigbyH3ResolutionPicker
 from .swap_halves_node import DigbySwapImageLeftRight
+from .latent_overwrite import DigbyLatentOverwriteFrames
+from .av_latent_overwrite import DigbyAVLatentOverwriteFrames
 
 class DigbyToolsExtension(ComfyExtension):
     async def get_node_list(self):
@@ -17,4 +19,6 @@ class DigbyToolsExtension(ComfyExtension):
             Digby2StageKSampler,
             DigbyH3ResolutionPicker,
             DigbySwapImageLeftRight,
+            DigbyLatentOverwriteFrames,
+            DigbyAVLatentOverwriteFrames,
             ]
