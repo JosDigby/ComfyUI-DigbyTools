@@ -7,6 +7,7 @@ from .misc_nodes import DigbyH3ResolutionPicker
 from .swap_halves_node import DigbySwapImageLeftRight
 from .latent_overwrite import DigbyLatentOverwriteFrames
 from .av_latent_overwrite import DigbyAVLatentOverwriteFrames
+from .av_latent_pad import DigbyAVLatentExtendWithMask
 
 class DigbyToolsExtension(ComfyExtension):
     async def get_node_list(self):
@@ -21,4 +22,5 @@ class DigbyToolsExtension(ComfyExtension):
             DigbySwapImageLeftRight,
             DigbyLatentOverwriteFrames,
             DigbyAVLatentOverwriteFrames,
+            DigbyAVLatentExtendWithMask,
             ]
